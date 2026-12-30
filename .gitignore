@@ -1,0 +1,4 @@
+/proxmox-connector
+/proxmox-connector-bin
+/dist/
+config.yaml

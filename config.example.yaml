@@ -1,0 +1,39 @@
+name: production-pve
+
+proxmox:
+  url: https://pve.example.com:8006
+  api_token: "monitoring@pve!uptriva=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  insecure_skip_verify: false
+  timeout_seconds: 15
+
+collect:
+  inventory:
+    enabled: true
+    interval_seconds: 300
+  metrics:
+    enabled: true
+    interval_seconds: 60
+  events:
+    enabled: true
+    interval_seconds: 60
+  backup_freshness:
+    enabled: true
+    interval_seconds: 900
+
+outputs:
+  uptriva:
+    enabled: false
+    endpoint: https://api.uptriva.com
+    token: "$UPTRIVA_TOKEN"
+  webhook:
+    enabled: false
+    url: ""
+    headers:
+      Authorization: "Bearer $WEBHOOK_TOKEN"
+  prometheus:
+    enabled: true
+    listen: ":9100"
+
+batch:
+  size: 200
+  flush_seconds: 10

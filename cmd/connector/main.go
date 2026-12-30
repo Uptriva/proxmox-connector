@@ -1,0 +1,85 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/uptriva/proxmox-connector/internal/collector"
+	"github.com/uptriva/proxmox-connector/internal/config"
+	"github.com/uptriva/proxmox-connector/internal/output"
+	"github.com/uptriva/proxmox-connector/internal/pipeline"
+)
+
+var version = "dev"
+
+func main() {
+	cfgPath := flag.String("config", "config.yaml", "path to config file")
+	showVersion := flag.Bool("version", false, "print version and exit")
+	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("proxmox-connector %s\n", version)
+		os.Exit(0)
+	}
+
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var outputs []pipeline.Output
+	if cfg.Outputs.Uptriva.Enabled {
+		if cfg.Outputs.Uptriva.Endpoint == "" || cfg.Outputs.Uptriva.Token == "" {
+			log.Fatal("outputs.uptriva requires endpoint and token")
+		}
+		uptrivaOut, err := output.NewUptrivaOutput(cfg.Outputs.Uptriva)
+		if err != nil {
+			log.Fatalf("outputs.uptriva: %v", err)
+		}
+		outputs = append(outputs, uptrivaOut)
+		log.Printf("output uptriva -> %s", cfg.Outputs.Uptriva.Endpoint)
+	}
+	if cfg.Outputs.Webhook.Enabled {
+		if cfg.Outputs.Webhook.URL == "" {
+			log.Fatal("outputs.webhook requires url")
+		}
+		outputs = append(outputs, output.NewWebhookOutput(cfg.Outputs.Webhook))
+		log.Printf("output webhook -> %s", cfg.Outputs.Webhook.URL)
+	}
+	var promOut *output.PrometheusOutput
+	if cfg.Outputs.Prometheus.Enabled {
+		promOut = output.NewPrometheusOutput(cfg.Outputs.Prometheus)
+		outputs = append(outputs, promOut)
+		promOut.Start()
+	}
+	if len(outputs) == 0 {
+		log.Fatal("no outputs enabled")
+	}
+
+	coll := collector.New(cfg)
+	pipe := pipeline.New(2000, outputs, cfg.Batch.Size, cfg.Batch.FlushSeconds)
+	go pipe.Run(ctx)
+
+	in := pipe.In()
+	if err := coll.Start(ctx, in); err != nil {
+		log.Fatalf("collector: %v", err)
+	}
+
+	log.Printf("proxmox-connector %s running", version)
+	<-ctx.Done()
+	log.Printf("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if promOut != nil {
+		promOut.Stop(shutdownCtx)
+	}
+}
