@@ -6,13 +6,12 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=proxmox-connector
-ExecStart=/usr/local/bin/proxmox-connector -config /etc/proxmox-connector/config.yaml
-Restart=on-failure
+ExecStart=/opt/proxmox-connector/proxmox-connector -config /etc/proxmox-connector/config.yaml
+Restart=always
 RestartSec=5
 NoNewPrivileges=true
-ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/etc/proxmox-connector
+ReadWritePaths=/opt/proxmox-connector
 
 [Install]
 WantedBy=multi-user.target

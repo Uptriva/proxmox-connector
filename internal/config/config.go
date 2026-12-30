@@ -55,12 +55,19 @@ type BatchConfig struct {
 	FlushSeconds int `yaml:"flush_seconds"`
 }
 
+type UpdateConfig struct {
+	Enabled       *bool  `yaml:"enabled"`
+	IntervalHours int    `yaml:"interval_hours"`
+	Repo          string `yaml:"repo"`
+}
+
 type Config struct {
 	Name    string        `yaml:"name"`
 	Proxmox ProxmoxConfig `yaml:"proxmox"`
 	Collect CollectConfig `yaml:"collect"`
 	Outputs OutputsConfig `yaml:"outputs"`
 	Batch   BatchConfig   `yaml:"batch"`
+	Update  UpdateConfig  `yaml:"update"`
 }
 
 func expandEnv(v string) string {
@@ -111,6 +118,16 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.Proxmox.TimeoutSeconds <= 0 {
 		cfg.Proxmox.TimeoutSeconds = 15
+	}
+	if cfg.Update.Enabled == nil {
+		enabled := true
+		cfg.Update.Enabled = &enabled
+	}
+	if cfg.Update.IntervalHours <= 0 {
+		cfg.Update.IntervalHours = 6
+	}
+	if cfg.Update.Repo == "" {
+		cfg.Update.Repo = "uptriva/proxmox-connector"
 	}
 	return cfg, nil
 }

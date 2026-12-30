@@ -82,6 +82,12 @@ Metrics are emitted to the webhook and Prometheus outputs. Uptriva derives monit
 - **Token hygiene** — `api_token` supports `$ENV_VAR` expansion so secrets stay out of the file; the Uptriva output refuses plaintext-HTTP endpoints outside localhost rather than leak the bearer token.
 - Runs as an unprivileged user in the container image; no host mounts required.
 
+## Self-update
+
+The connector watches its own GitHub releases and updates itself in place: it downloads the binary for its platform, verifies it against the release `checksums.txt`, swaps it atomically next to the running binary (keeping a `.bak` rollback copy) and restarts. If the new binary fails to start twice in a row the previous one is restored automatically.
+
+Binary installs self-update directly on disk — use the systemd unit in [deploy/](deploy/), which runs the binary from a connector-writable `/opt/proxmox-connector/` and restarts on clean exits so the post-update process comes up. Docker deployments restart the same way through `restart: unless-stopped`; the image itself is only refreshed on re-pull, so pin tags deliberately. Set `update.enabled: false` to pin a version.
+
 ## Configuration
 
 See [config.example.yaml](config.example.yaml) for every knob. Intervals are per collector, so backup freshness (expensive storage walks) can run every 15 minutes while state metrics poll every minute.

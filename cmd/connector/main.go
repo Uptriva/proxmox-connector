@@ -14,6 +14,7 @@ import (
 	"github.com/uptriva/proxmox-connector/internal/config"
 	"github.com/uptriva/proxmox-connector/internal/output"
 	"github.com/uptriva/proxmox-connector/internal/pipeline"
+	"github.com/uptriva/proxmox-connector/internal/updater"
 )
 
 var version = "dev"
@@ -27,6 +28,8 @@ func main() {
 		fmt.Printf("proxmox-connector %s\n", version)
 		os.Exit(0)
 	}
+
+	updater.CheckPendingUpdate()
 
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
@@ -73,6 +76,14 @@ func main() {
 	if err := coll.Start(ctx, in); err != nil {
 		log.Fatalf("collector: %v", err)
 	}
+
+	updater.Start(ctx, updater.Config{
+		Enabled:       cfg.Update.Enabled != nil && *cfg.Update.Enabled,
+		Repo:          cfg.Update.Repo,
+		BinaryName:    "proxmox-connector",
+		IntervalHours: cfg.Update.IntervalHours,
+	}, version)
+	updater.ConfirmUpdate()
 
 	log.Printf("proxmox-connector %s running", version)
 	<-ctx.Done()
